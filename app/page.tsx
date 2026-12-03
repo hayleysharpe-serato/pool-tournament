@@ -1,69 +1,120 @@
-import Image from "next/image";
+import { Suspense } from 'react';
+import { PageSkeleton } from '@/components/page-skeleton';
+import { loadState } from '@/app/_lib/state';
+import { Bracket } from '@/components/bracket';
+import { currentRound, formatDay, isPublished, nameOf, PHASE_LABEL, phaseDate, sortFixtures } from '@/components/format';
+import { MatchList, MatchRow } from '@/components/match-row';
+import { PoolGrid, PoolTable } from '@/components/pool-table';
+import { Card, Empty, Notice, PageHeader, Section, TextLink } from '@/components/ui';
+import { allStandings, visibleMatches } from '@/lib/tournament';
+import { POOL_IDS } from '@/lib/tournament/types';
 
-export default function Home() {
-  return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+async function StatusContent() {
+  const state = await loadState();
+  const { settings, players } = state;
+  const { phase, dates } = settings;
+
+  if (!isPublished(phase)) {
+    return (
+      <div>
+        <PageHeader title={settings.name || 'Pool tournament'} />
+        <Card>
+          <p className="text-lg font-semibold">Draw coming soon</p>
+          <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+            The pools and fixtures show here when the admin publishes Round 1.
           </p>
+          {dates.r1 ? <p className="mt-2 text-sm">Round 1 target: {formatDay(dates.r1)}</p> : null}
+        </Card>
+      </div>
+    );
+  }
+
+  const visible = visibleMatches(phase, state.matches);
+  const round = currentRound(phase);
+  const poolMatches = visible.filter((m) => m.stage === 'pool');
+  const knockout = visible.filter((m) => m.stage !== 'pool');
+  const thisRound = round ? sortFixtures(poolMatches.filter((m) => m.round === round)) : [];
+  const catchUp = round ? sortFixtures(poolMatches.filter((m) => m.round !== null && m.round < round && m.outcome === null)) : [];
+  const standings = allStandings(state);
+  const poolsSettled = phase === 'semis' || phase === 'final' || phase === 'finished';
+  const final = knockout.find((m) => m.stage === 'final');
+  const championId = phase === 'finished' ? final?.winnerId ?? null : null;
+  const target = formatDay(phaseDate(phase, dates));
+
+  return (
+    <div>
+      <PageHeader title={settings.name || 'Pool tournament'}>
+        Now: <span className="font-semibold text-zinc-900 dark:text-zinc-100">{PHASE_LABEL[phase]}</span>
+        {target ? <> · target {target}</> : null}
+      </PageHeader>
+
+      {championId ? (
+        <div className="mb-8 rounded-2xl bg-emerald-700 p-5 text-white shadow dark:bg-emerald-800">
+          <p className="text-sm uppercase tracking-wide text-emerald-100">Champion</p>
+          <p className="mt-1 text-3xl font-bold">{nameOf(players, championId)}</p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+      ) : null}
+
+      {round ? (
+        <Section title={`Round ${round} fixtures`} action={<TextLink href="/schedule">Full schedule</TextLink>}>
+          {thisRound.length === 0 ? (
+            <Empty>No fixtures this round.</Empty>
+          ) : (
+            <MatchList>
+              {thisRound.map((m) => (
+                <MatchRow key={m.id} match={m} players={players} dates={dates} label={`Pool ${m.pool}`} />
+              ))}
+            </MatchList>
+          )}
+          <p className="mt-2 text-xs text-zinc-500">A pool of 3 has one player with a bye each round.</p>
+        </Section>
+      ) : null}
+
+      {catchUp.length > 0 ? (
+        <Section title="Catch-up games">
+          <p className="mb-3 text-sm text-zinc-600 dark:text-zinc-400">
+            Games from earlier rounds that are still to play. They stay open until the semi-finals.
+          </p>
+          <MatchList>
+            {catchUp.map((m) => (
+              <MatchRow key={m.id} match={m} players={players} dates={dates} catchUp />
+            ))}
+          </MatchList>
+        </Section>
+      ) : null}
+
+      {knockout.length > 0 ? (
+        <Section title="Knockout">
+          <Bracket matches={knockout} players={players} />
+        </Section>
+      ) : null}
+
+      <Section title="Pool tables">
+        <PoolGrid>
+          {standings
+            .filter((s) => POOL_IDS.includes(s.pool))
+            .map((s) => (
+              <PoolTable key={s.pool} standing={s} players={players} showWinner={poolsSettled || s.complete} />
+            ))}
+        </PoolGrid>
+        <p className="mt-2 text-xs text-zinc-500">
+          Ranked by wins, then head-to-head. A tie that head-to-head cannot break goes to a play-off frame.
+        </p>
+      </Section>
+
+      {phase === 'r3' || phase === 'r2' || phase === 'r1' ? (
+        <Notice>
+          Played a game? Tap it above to enter the result. The pool winners go to the semi-finals.
+        </Notice>
+      ) : null}
     </div>
+  );
+}
+
+export default function StatusPage() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <StatusContent />
+    </Suspense>
   );
 }
