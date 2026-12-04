@@ -1,0 +1,6 @@
+# Files the Vercel CLI must not upload. The CLI uploads this folder from disk, not from Git.
+.env*
+.data/
+.next/
+node_modules/
+.vercel/
