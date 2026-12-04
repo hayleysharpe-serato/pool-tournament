@@ -46,8 +46,10 @@
   color-scheme: dark;
   --background: #22150c;
   --foreground: #f4ecd6;
-  /* Pool cue: tip (chalk blue) at the top left, the click point, then the shaft and a dark butt. */
-  --cue-cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cline x1='4' y1='4' x2='30' y2='30' stroke='%2322150c' stroke-width='5' stroke-linecap='round'/%3E%3Cline x1='9' y1='9' x2='19' y2='19' stroke='%23e8c98f' stroke-width='2.5' stroke-linecap='round'/%3E%3Cline x1='19' y1='19' x2='29' y2='29' stroke='%237a3b1c' stroke-width='3.5' stroke-linecap='round'/%3E%3Cline x1='5' y1='5' x2='9' y2='9' stroke='%23f4ecd6' stroke-width='2' stroke-linecap='round'/%3E%3Cline x1='3' y1='3' x2='5' y2='5' stroke='%233b82c4' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E") 2 2;
+  /* Pool cue: tip (chalk blue) at the top left, then the shaft and a dark butt.
+     At rest the cue is drawn back 4px from the click point. On mouse press it pokes forward past it. */
+  --cue-cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg transform='translate(4 4)'%3E%3Cline x1='4' y1='4' x2='30' y2='30' stroke='%2322150c' stroke-width='5' stroke-linecap='round'/%3E%3Cline x1='9' y1='9' x2='19' y2='19' stroke='%23e8c98f' stroke-width='2.5' stroke-linecap='round'/%3E%3Cline x1='19' y1='19' x2='29' y2='29' stroke='%237a3b1c' stroke-width='3.5' stroke-linecap='round'/%3E%3Cline x1='5' y1='5' x2='9' y2='9' stroke='%23f4ecd6' stroke-width='2' stroke-linecap='round'/%3E%3Cline x1='3' y1='3' x2='5' y2='5' stroke='%233b82c4' stroke-width='2.5' stroke-linecap='round'/%3E%3C/g%3E%3C/svg%3E") 6 6;
+  --cue-poke: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg transform='translate(0 0)'%3E%3Cline x1='4' y1='4' x2='30' y2='30' stroke='%2322150c' stroke-width='5' stroke-linecap='round'/%3E%3Cline x1='9' y1='9' x2='19' y2='19' stroke='%23e8c98f' stroke-width='2.5' stroke-linecap='round'/%3E%3Cline x1='19' y1='19' x2='29' y2='29' stroke='%237a3b1c' stroke-width='3.5' stroke-linecap='round'/%3E%3Cline x1='5' y1='5' x2='9' y2='9' stroke='%23f4ecd6' stroke-width='2' stroke-linecap='round'/%3E%3Cline x1='3' y1='3' x2='5' y2='5' stroke='%233b82c4' stroke-width='2.5' stroke-linecap='round'/%3E%3C/g%3E%3C/svg%3E") 6 6;
 }
 
 body {
@@ -78,6 +80,11 @@ select,
 
 button:disabled {
   cursor: var(--cue-cursor), not-allowed;
+}
+
+/* Poke on press: the element under the pointer is :active while the button is down. */
+:active:not(input):not(textarea):not(select) {
+  cursor: var(--cue-poke), pointer;
 }
 
 input:not([type="checkbox"]):not([type="radio"]),

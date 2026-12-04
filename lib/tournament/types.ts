@@ -22,6 +22,8 @@ export interface Player {
   pool: PoolId | null;
   /** true when the player has a sign-in PIN. Set by the data layer. */
   hasPin?: boolean;
+  /** Current run of played wins. Set by the page loader from the matches players may see. */
+  streak?: number;
 }
 
 /** A match before it is stored (no id, no result). */

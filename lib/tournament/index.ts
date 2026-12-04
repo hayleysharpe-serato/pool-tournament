@@ -309,3 +309,24 @@ export function playerName(players: Player[], id: string | null): string {
   if (id === null) return '';
   return players.find((p) => p.id === id)?.name ?? 'Unknown player';
 }
+
+/** Fewest wins in a row that count as a streak on the site. */
+export const MIN_STREAK = 2;
+
+/**
+ * Each player's current run of played wins, in the order the matches were played.
+ * A loss ends the run. Walkovers, voids and open matches do not count and do not end it.
+ * Pass only the matches players may see. Players with no current wins are left out.
+ */
+export function winStreaks(matches: Match[]): Map<string, number> {
+  const played = matches
+    .filter((m) => m.outcome === 'played' && m.winnerId !== null)
+    .sort((x, y) => (x.playedAt ?? x.updatedAt).getTime() - (y.playedAt ?? y.updatedAt).getTime());
+  const streaks = new Map<string, number>();
+  for (const m of played) {
+    const loser = m.winnerId === m.playerAId ? m.playerBId : m.playerAId;
+    streaks.set(m.winnerId!, (streaks.get(m.winnerId!) ?? 0) + 1);
+    streaks.delete(loser);
+  }
+  return streaks;
+}

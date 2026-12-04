@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { Match, Player } from '@/lib/tournament/types';
-import { nameOf, scoreText } from './format';
+import { scoreText } from './format';
+import { PlayerName } from './player-name';
 
 function Slot({ match, players, title }: { match: Match | undefined; players: Player[]; title: string }) {
   if (!match) {
@@ -15,7 +16,7 @@ function Slot({ match, players, title }: { match: Match | undefined; players: Pl
     const won = match.winnerId === id;
     return (
       <div className="flex justify-between gap-2">
-        <span className={`truncate ${won ? 'font-semibold' : ''}`}>{nameOf(players, id)}</span>
+        <PlayerName players={players} id={id} className={won ? 'font-semibold' : ''} />
         {match.outcome === 'played' && games !== null ? (
           <span className={`tabular-nums ${won ? 'font-semibold' : 'text-zinc-500'}`}>{games}</span>
         ) : null}

@@ -1,7 +1,8 @@
 import type { Metadata, Viewport } from 'next';
 import { IM_Fell_English, UnifrakturMaguntia } from 'next/font/google';
-import Link from 'next/link';
 import { Suspense } from 'react';
+import { Brand } from '@/components/brand';
+import { ConsoleNote } from '@/components/console-note';
 import { NavFallback } from '@/components/nav';
 import { SiteNav } from '@/components/site-nav';
 import { ViewerBar } from '@/components/viewer-bar';
@@ -42,17 +43,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
       <body className="flex min-h-full flex-col">
         <header className="sticky top-0 z-10 border-b border-zinc-200 bg-white/95 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/95">
           <div className="mx-auto flex max-w-3xl items-center px-4 pt-3">
-            <Link href="/" className="flex items-center gap-2">
-              <span
-                aria-hidden
-                className="relative inline-flex size-7 items-center justify-center rounded-full bg-black ring-2 ring-emerald-500"
-              >
-                <span className="inline-flex size-3.5 items-center justify-center rounded-full bg-zinc-50 text-[0.55rem] font-bold leading-none text-black">
-                  8
-                </span>
-              </span>
-              <span className="font-gothic text-3xl leading-none">Cue Point</span>
-            </Link>
+            <Brand />
           </div>
           <Suspense fallback={<NavFallback />}>
             <SiteNav />
@@ -61,6 +52,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
             <ViewerBar />
           </Suspense>
         </header>
+        <ConsoleNote />
         <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-5">{children}</main>
       </body>
     </html>

@@ -1,5 +1,5 @@
 import type { Player, PoolStanding } from '@/lib/tournament/types';
-import { nameOf } from './format';
+import { PlayerName } from './player-name';
 import { Badge } from './ui';
 
 /** Pool standings table. showWinner: mark the decided pool winner (only once the pool is complete). */
@@ -43,7 +43,7 @@ export function PoolTable({
               <tr key={row.playerId} className={`border-t border-zinc-100 dark:border-zinc-800 ${isWinner ? 'bg-emerald-50 dark:bg-emerald-950/40' : ''}`}>
                 <td className="px-3 py-2 tabular-nums text-zinc-500">{row.rank}</td>
                 <td className="px-1 py-2">
-                  <span className={isWinner ? 'font-semibold' : ''}>{nameOf(players, row.playerId)}</span>
+                  <PlayerName players={players} id={row.playerId} className={isWinner ? 'font-semibold' : ''} />
                   {isWinner ? <span className="ml-1.5 text-xs text-emerald-700 dark:text-emerald-400">Pool winner</span> : null}
                 </td>
                 <td className="px-1 py-2 text-center tabular-nums">{row.played}</td>

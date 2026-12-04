@@ -1,13 +1,14 @@
 import Link from 'next/link';
 import type { Match, Player, RoundDates } from '@/lib/tournament/types';
-import { formatDay, matchDate, nameOf, scoreText, stageLabel } from './format';
+import { formatDay, matchDate, scoreText, stageLabel } from './format';
+import { PlayerName } from './player-name';
 import { Badge } from './ui';
 
-function PlayerLine({ name, won, games }: { name: string; won: boolean; games: number | null }) {
+function PlayerLine({ players, id, won, games }: { players: Player[]; id: string; won: boolean; games: number | null }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <span className={`truncate ${won ? 'font-semibold' : ''}`}>
-        {name}
+      <span className="flex min-w-0 items-center">
+        <PlayerName players={players} id={id} className={won ? 'font-semibold' : ''} />
         {won ? <span className="sr-only"> (winner)</span> : null}
       </span>
       {games !== null ? <span className={`tabular-nums ${won ? 'font-semibold' : 'text-zinc-500'}`}>{games}</span> : null}
@@ -60,8 +61,8 @@ export function MatchRow({
       ) : null}
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1 space-y-1 text-base">
-          <PlayerLine name={nameOf(players, match.playerAId)} won={aWon} games={showGames ? match.gamesA : null} />
-          <PlayerLine name={nameOf(players, match.playerBId)} won={bWon} games={showGames ? match.gamesB : null} />
+          <PlayerLine players={players} id={match.playerAId} won={aWon} games={showGames ? match.gamesA : null} />
+          <PlayerLine players={players} id={match.playerBId} won={bWon} games={showGames ? match.gamesB : null} />
         </div>
         <div className="shrink-0 text-right">
           {score === null && mine ? (
