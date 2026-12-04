@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { IM_Fell_English, UnifrakturMaguntia } from 'next/font/google';
 import { Suspense } from 'react';
 import { Brand } from '@/components/brand';
+import { ChalkUp } from '@/components/chalk-up';
 import { ConsoleNote } from '@/components/console-note';
 import { NavFallback } from '@/components/nav';
 import { SiteNav } from '@/components/site-nav';
@@ -53,6 +54,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
           </Suspense>
         </header>
         <ConsoleNote />
+        <ChalkUp />
         <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-5">{children}</main>
       </body>
     </html>
