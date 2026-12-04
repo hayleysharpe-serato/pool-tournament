@@ -7,7 +7,9 @@ export const tournament = pgTable(
   'tournament',
   {
     id: integer('id').primaryKey().default(1),
-    name: text('name').notNull().default('Pool Tournament'),
+    name: text('name').notNull().default('Cue Point'),
+    /** Rules page text, written by the admin. Simple formatting: # headings, - bullets, **bold**. Empty: the default draft shows. */
+    rules: text('rules').notNull().default(''),
     phase: text('phase').$type<Phase>().notNull().default('setup'),
     r1Date: date('r1_date', { mode: 'string' }),
     r2Date: date('r2_date', { mode: 'string' }),
@@ -23,6 +25,14 @@ export const players = pgTable('players', {
   name: text('name').notNull(),
   pool: text('pool').$type<PoolId>(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  /** scrypt hash of the sign-in PIN ("salt:hash", hex). null: no PIN yet. */
+  pinHash: text('pin_hash'),
+  /** Wrong PINs in a row. Reset on success or a new PIN. */
+  pinFailures: integer('pin_failures').notNull().default(0),
+  /** No sign-in until this time, after too many wrong PINs. */
+  pinLockedUntil: timestamp('pin_locked_until', { withTimezone: true }),
+  /** Part of the session cookie. A new PIN increments it, which signs the player out on every device. */
+  sessionVersion: integer('session_version').notNull().default(1),
 });
 
 export const matches = pgTable('matches', {
@@ -64,6 +74,8 @@ export const resultLog = pgTable('result_log', {
   before: jsonb('before').$type<ResultSnapshot>().notNull(),
   after: jsonb('after').$type<ResultSnapshot>().notNull(),
   by: text('by').$type<'player' | 'admin'>().notNull(),
+  /** The signed-in player who made the change. null for admin changes and for entries made before player sign-in. */
+  byPlayerId: uuid('by_player_id').references(() => players.id, { onDelete: 'set null' }),
   changedAt: timestamp('changed_at', { withTimezone: true }).notNull().defaultNow(),
 });
 

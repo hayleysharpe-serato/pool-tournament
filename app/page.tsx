@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import { PageSkeleton } from '@/components/page-skeleton';
-import { loadState } from '@/app/_lib/state';
+import { loadStateWithViewer } from '@/app/_lib/state';
 import { Bracket } from '@/components/bracket';
 import { currentRound, formatDay, isPublished, nameOf, PHASE_LABEL, phaseDate, sortFixtures } from '@/components/format';
 import { MatchList, MatchRow } from '@/components/match-row';
@@ -10,14 +10,15 @@ import { allStandings, visibleMatches } from '@/lib/tournament';
 import { POOL_IDS } from '@/lib/tournament/types';
 
 async function StatusContent() {
-  const state = await loadState();
+  const { state, viewer } = await loadStateWithViewer();
+  const myId = viewer.player?.id ?? null;
   const { settings, players } = state;
   const { phase, dates } = settings;
 
   if (!isPublished(phase)) {
     return (
       <div>
-        <PageHeader title={settings.name || 'Pool tournament'} />
+        <PageHeader title={settings.name || 'Cue Point'} />
         <Card>
           <p className="text-lg font-semibold">Draw coming soon</p>
           <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
@@ -43,7 +44,7 @@ async function StatusContent() {
 
   return (
     <div>
-      <PageHeader title={settings.name || 'Pool tournament'}>
+      <PageHeader title={settings.name || 'Cue Point'}>
         Now: <span className="font-semibold text-zinc-900 dark:text-zinc-100">{PHASE_LABEL[phase]}</span>
         {target ? <> · target {target}</> : null}
       </PageHeader>
@@ -62,7 +63,7 @@ async function StatusContent() {
           ) : (
             <MatchList>
               {thisRound.map((m) => (
-                <MatchRow key={m.id} match={m} players={players} dates={dates} label={`Pool ${m.pool}`} />
+                <MatchRow myId={myId} key={m.id} match={m} players={players} dates={dates} label={`Pool ${m.pool}`} />
               ))}
             </MatchList>
           )}
@@ -77,7 +78,7 @@ async function StatusContent() {
           </p>
           <MatchList>
             {catchUp.map((m) => (
-              <MatchRow key={m.id} match={m} players={players} dates={dates} catchUp />
+              <MatchRow myId={myId} key={m.id} match={m} players={players} dates={dates} catchUp />
             ))}
           </MatchList>
         </Section>

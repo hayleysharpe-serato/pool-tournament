@@ -20,6 +20,8 @@ export interface Player {
   name: string;
   /** null before the draw */
   pool: PoolId | null;
+  /** true when the player has a sign-in PIN. Set by the data layer. */
+  hasPin?: boolean;
 }
 
 /** A match before it is stored (no id, no result). */
@@ -60,6 +62,8 @@ export interface TournamentSettings {
   name: string;
   phase: Phase;
   dates: RoundDates;
+  /** Rules page text from the admin. Empty: the default draft shows. */
+  rules: string;
 }
 
 export interface Tiebreak {
@@ -80,6 +84,8 @@ export interface ResultLogEntry {
   before: ResultSnapshot;
   after: ResultSnapshot;
   by: 'player' | 'admin';
+  /** The signed-in player who made the change, when by is 'player'. */
+  byPlayerId: string | null;
   changedAt: Date;
 }
 

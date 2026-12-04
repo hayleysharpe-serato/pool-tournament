@@ -5,6 +5,16 @@ import { revalidatePath } from 'next/cache';
 import * as data from '@/lib/data';
 import { isAdmin, loginAdmin, logoutAdmin } from '@/lib/auth';
 import {
+  endPlayerSession,
+  generatePin,
+  getSignedInPlayer,
+  hashPin,
+  LOCK_MINUTES,
+  MAX_PIN_FAILURES,
+  startPlayerSession,
+  verifyPin,
+} from '@/lib/player-auth';
+import {
   allStandings,
   canAdvance,
   drawTournament as draw,
@@ -30,6 +40,8 @@ import type {
 import { POOL_IDS } from '@/lib/tournament/types';
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
+/** For actions that create a PIN. The PIN shows once; only its hash is stored. */
+export type PinResult = { ok: true; pin: string } | { ok: false; error: string };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -107,13 +119,46 @@ async function undoDraw(phase: Phase): Promise<void> {
   }
 }
 
-// ---- Players (no sign-in) ----
+// ---- Players ----
+
+const WRONG_SIGN_IN = 'That name and PIN do not match. Check them, or ask the organiser for a new PIN.';
+
+export async function playerLogin(input: { name: string; pin: string }): Promise<ActionResult> {
+  return run(async () => {
+    const pin = String(input.pin ?? '').trim();
+    const player = await data.getPlayerCredentials(String(input.name ?? ''));
+    if (!player || !player.pinHash) throw new UserError(WRONG_SIGN_IN);
+    const now = Date.now();
+    if (player.pinLockedUntil && player.pinLockedUntil.getTime() > now) {
+      const minutes = Math.ceil((player.pinLockedUntil.getTime() - now) / 60_000);
+      throw new UserError(`Too many wrong PINs. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.`);
+    }
+    if (!/^\d{6}$/.test(pin) || !verifyPin(pin, player.pinHash)) {
+      const lock = player.pinFailures + 1 >= MAX_PIN_FAILURES ? new Date(now + LOCK_MINUTES * 60_000) : null;
+      await data.recordPinFailure(player.id, lock);
+      throw new UserError(lock ? `Too many wrong PINs. Try again in ${LOCK_MINUTES} minutes.` : WRONG_SIGN_IN);
+    }
+    await data.recordPinSuccess(player.id);
+    await startPlayerSession(player.id, player.sessionVersion);
+  });
+}
+
+export async function playerLogout(): Promise<ActionResult> {
+  return run(async () => {
+    await endPlayerSession();
+  });
+}
 
 /** Pool: gamesA/gamesB 1–0 or 0–1. Knockout: best of 3. Refused if the match is hidden or locked for players. */
 export async function submitResult(input: { matchId: string; gamesA: number; gamesB: number }): Promise<ActionResult> {
   return run(async () => {
+    const player = await getSignedInPlayer();
+    if (!player) throw new UserError('Sign in first.');
     const state = await data.getState();
     const match = findMatch(state, input.matchId);
+    if (match.playerAId !== player.id && match.playerBId !== player.id) {
+      throw new UserError('You can only enter results for your own matches.');
+    }
     if (isLockedForPlayers(state.settings.phase, match)) {
       throw new UserError('This result is locked. Ask the organiser to change it.');
     }
@@ -128,6 +173,7 @@ export async function submitResult(input: { matchId: string; gamesA: number; gam
         outcome: 'played',
       },
       'player',
+      player.id,
     );
   });
 }
@@ -148,8 +194,9 @@ export async function adminLogout(): Promise<ActionResult> {
 }
 
 /** Only in 'setup' or 'drawn'. Adding a player in 'drawn' removes the draw. */
-export async function addPlayer(name: string): Promise<ActionResult> {
-  return run(async () => {
+export async function addPlayer(name: string): Promise<PinResult> {
+  let pin = '';
+  const result = await run(async () => {
     await requireAdmin();
     const clean = String(name ?? '').trim().replace(/\s+/g, ' ');
     if (!clean) throw new UserError('Enter a name.');
@@ -162,8 +209,26 @@ export async function addPlayer(name: string): Promise<ActionResult> {
     }
     if (state.players.length >= MAX_PLAYERS) throw new UserError(`The limit is ${MAX_PLAYERS} players.`);
     await undoDraw(phase);
-    await data.addPlayer(clean);
+    const player = await data.addPlayer(clean);
+    pin = generatePin();
+    await data.setPlayerPin(player.id, hashPin(pin));
   });
+  return result.ok ? { ok: true, pin } : result;
+}
+
+/** Gives a player a new PIN and signs them out on every device. The PIN shows once. */
+export async function newPlayerPin(playerId: string): Promise<PinResult> {
+  let pin = '';
+  const result = await run(async () => {
+    await requireAdmin();
+    const state = await data.getState();
+    if (!UUID.test(playerId) || !state.players.some((p) => p.id === playerId)) {
+      throw new UserError('That player does not exist.');
+    }
+    pin = generatePin();
+    await data.setPlayerPin(playerId, hashPin(pin));
+  });
+  return result.ok ? { ok: true, pin } : result;
 }
 
 /** Only in 'setup' or 'drawn'. Removing a player in 'drawn' removes the draw and goes back to 'setup'. */
@@ -181,10 +246,19 @@ export async function removePlayer(playerId: string): Promise<ActionResult> {
   });
 }
 
-export async function updateSettings(input: { name?: string; dates?: Partial<RoundDates> }): Promise<ActionResult> {
+export async function updateSettings(input: {
+  name?: string;
+  dates?: Partial<RoundDates>;
+  rules?: string;
+}): Promise<ActionResult> {
   return run(async () => {
     await requireAdmin();
-    const patch: { name?: string; dates?: Partial<RoundDates> } = {};
+    const patch: { name?: string; dates?: Partial<RoundDates>; rules?: string } = {};
+    if (input.rules !== undefined) {
+      const rules = String(input.rules).replace(/\r\n/g, '\n').trim();
+      if (rules.length > 20_000) throw new UserError('The rules are too long. Use 20,000 characters or fewer.');
+      patch.rules = rules;
+    }
     if (input.name !== undefined) {
       const name = input.name.trim();
       if (!name) throw new UserError('Enter a tournament name.');

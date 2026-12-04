@@ -2,7 +2,10 @@ import { Suspense } from 'react';
 import { PageSkeleton } from '@/components/page-skeleton';
 import type { Metadata } from 'next';
 import { adminLogout, removePlayer } from '@/app/actions';
-import { loadState } from '@/app/_lib/state';
+import { loadStateUnchecked } from '@/app/_lib/state';
+import { RulesForm } from '@/components/admin/rules-form';
+import { DEFAULT_RULES } from '@/components/default-rules';
+import { PlayerRow } from '@/components/admin/player-row';
 import { ActionButton } from '@/components/action-button';
 import { AddPlayerForm } from '@/components/admin/add-player-form';
 import { LoginForm } from '@/components/admin/login-form';
@@ -12,7 +15,7 @@ import { ResultEditor } from '@/components/admin/result-editor';
 import { SettingsForm } from '@/components/admin/settings-form';
 import { TiebreakForm } from '@/components/admin/tiebreak-form';
 import { formatDateTime, nameOf, PHASE_LABEL, sortFixtures, stageLabel } from '@/components/format';
-import { Badge, Card, Empty, Notice, PageHeader, Section } from '@/components/ui';
+import { Badge, Card, Empty, Notice, PageHeader, Section, TextLink } from '@/components/ui';
 import { isAdmin } from '@/lib/auth';
 import { getResultLog } from '@/lib/data';
 import { allStandings, isLockedForAdmin, visibleMatches } from '@/lib/tournament';
@@ -45,7 +48,7 @@ function matchTitle(m: Match, players: Player[]): string {
 }
 
 async function AdminContent() {
-  const state = await loadState();
+  const state = await loadStateUnchecked();
   if (!(await isAdmin())) {
     return (
       <div>
@@ -196,26 +199,19 @@ async function AdminContent() {
               {[...players]
                 .sort((a, b) => a.name.localeCompare(b.name))
                 .map((p) => (
-                  <li key={p.id} className="flex items-center justify-between gap-3 py-2">
-                    <span>
-                      {p.name}
-                      {p.pool ? <span className="ml-2 text-xs text-zinc-500">Pool {p.pool}</span> : null}
-                    </span>
-                    {canEditPlayers ? (
-                      <ActionButton
-                        action={removePlayer.bind(null, p.id)}
-                        label="Remove"
-                        pendingLabel="Removing…"
-                        variant="small"
-                        confirm={
-                          phase === 'drawn'
-                            ? `Remove ${p.name}? This cancels the draw and goes back to set-up.`
-                            : `Remove ${p.name}?`
-                        }
-                        confirmLabel="Remove"
-                      />
-                    ) : null}
-                  </li>
+                  <PlayerRow
+                    key={p.id}
+                    playerId={p.id}
+                    name={p.name}
+                    pool={p.pool}
+                    hasPin={p.hasPin ?? false}
+                    remove={canEditPlayers ? removePlayer.bind(null, p.id) : undefined}
+                    removeQuestion={
+                      phase === 'drawn'
+                        ? `Remove ${p.name}? This cancels the draw and goes back to set-up.`
+                        : `Remove ${p.name}?`
+                    }
+                  />
                 ))}
             </ul>
           )}
@@ -227,6 +223,12 @@ async function AdminContent() {
           {phase === 'drawn' ? (
             <p className="mt-2 text-xs text-zinc-500">Adding or removing a player now means you need to draw again.</p>
           ) : null}
+        </Card>
+      </Section>
+
+      <Section title="Rules" action={<TextLink href="/rules">View page</TextLink>}>
+        <Card>
+          <RulesForm rules={settings.rules || DEFAULT_RULES} />
         </Card>
       </Section>
 
@@ -247,7 +249,8 @@ async function AdminContent() {
                 return (
                   <li key={entry.id} className="py-2">
                     <p className="text-xs text-zinc-500">
-                      {formatDateTime(entry.changedAt)} · by {entry.by}
+                      {formatDateTime(entry.changedAt)} · by{' '}
+                      {entry.byPlayerId ? nameOf(players, entry.byPlayerId) : entry.by}
                     </p>
                     <p className="font-medium">{m ? matchTitle(m, players) : 'Deleted match'}</p>
                     <p>

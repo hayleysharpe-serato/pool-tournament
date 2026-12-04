@@ -65,7 +65,7 @@ export function state(
   tiebreaks: Tiebreak[] = [],
 ): TournamentState {
   return {
-    settings: { name: 'Test', phase, dates: { r1: null, r2: null, r3: null, semis: null, final: null } },
+    settings: { name: 'Test', phase, dates: { r1: null, r2: null, r3: null, semis: null, final: null }, rules: '' },
     players,
     matches,
     tiebreaks,

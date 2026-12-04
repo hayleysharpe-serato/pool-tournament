@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import { PageSkeleton } from '@/components/page-skeleton';
 import type { Metadata } from 'next';
-import { loadState } from '@/app/_lib/state';
+import { loadStateWithViewer } from '@/app/_lib/state';
 import { currentRound, formatDay, isPublished, sortFixtures } from '@/components/format';
 import { MatchList, MatchRow } from '@/components/match-row';
 import { Empty, PageHeader, Section } from '@/components/ui';
@@ -11,7 +11,8 @@ import type { Match } from '@/lib/tournament/types';
 export const metadata: Metadata = { title: 'Schedule' };
 
 async function ScheduleContent() {
-  const state = await loadState();
+  const { state, viewer } = await loadStateWithViewer();
+  const myId = viewer.player?.id ?? null;
   const { phase, dates } = state.settings;
 
   if (!isPublished(phase)) {
@@ -56,7 +57,7 @@ async function ScheduleContent() {
             >
               <MatchList>
                 {g.matches.map((m) => (
-                  <MatchRow
+                  <MatchRow myId={myId}
                     key={m.id}
                     match={m}
                     players={state.players}

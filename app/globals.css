@@ -1,26 +1,110 @@
 @import "tailwindcss";
 
-:root {
-  --background: #f8faf9;
-  --foreground: #171717;
+/*
+ * Cue Point: an old English pub theme. Dark wood, green baize, brass and parchment.
+ * The site always uses its dark styles: `dark:` applies under the `dark` class on <html>.
+ * The zinc and emerald scales are re-pointed at the pub palette, so the components keep
+ * their class names: zinc is wood → parchment, emerald is brass.
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-zinc-50: #fbf6e9;
+  --color-zinc-100: #f4ecd6;
+  --color-zinc-200: #e8dcbc;
+  --color-zinc-300: #d9c99f;
+  --color-zinc-400: #c9b68a;
+  --color-zinc-500: #b09c72;
+  --color-zinc-600: #8f7a52;
+  --color-zinc-700: #7a5633;
+  --color-zinc-800: #5a3c22;
+  /* Cards: green baize. */
+  --color-zinc-900: #1e4a2f;
+  /* Page and header: dark wood. */
+  --color-zinc-950: #22150c;
+
+  --color-emerald-50: #fbf3dc;
+  --color-emerald-100: #f3e3b3;
+  --color-emerald-200: #ead08a;
+  --color-emerald-300: #e8c872;
+  --color-emerald-400: #dfb95c;
+  --color-emerald-500: #a8823f;
+  --color-emerald-600: #8c6a2c;
+  --color-emerald-700: #765823;
+  --color-emerald-800: #5f461b;
+  --color-emerald-900: #463313;
+  --color-emerald-950: #33250d;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-body);
+  --font-serif: var(--font-body);
+  --font-gothic: var(--font-blackletter);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+:root {
+  color-scheme: dark;
+  --background: #22150c;
+  --foreground: #f4ecd6;
+  /* Pool cue: tip (chalk blue) at the top left, the click point, then the shaft and a dark butt. */
+  --cue-cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cline x1='4' y1='4' x2='30' y2='30' stroke='%2322150c' stroke-width='5' stroke-linecap='round'/%3E%3Cline x1='9' y1='9' x2='19' y2='19' stroke='%23e8c98f' stroke-width='2.5' stroke-linecap='round'/%3E%3Cline x1='19' y1='19' x2='29' y2='29' stroke='%237a3b1c' stroke-width='3.5' stroke-linecap='round'/%3E%3Cline x1='5' y1='5' x2='9' y2='9' stroke='%23f4ecd6' stroke-width='2' stroke-linecap='round'/%3E%3Cline x1='3' y1='3' x2='5' y2='5' stroke='%233b82c4' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E") 2 2;
 }
 
 body {
-  background: var(--background);
+  background-color: var(--background);
+  /* Fine wood grain. */
+  background-image: repeating-linear-gradient(
+    92deg,
+    rgb(255 255 255 / 0.015) 0 2px,
+    transparent 2px 9px,
+    rgb(0 0 0 / 0.06) 9px 10px,
+    transparent 10px 23px
+  );
   color: var(--foreground);
-  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-body), Georgia, serif;
+  font-size: 1.0625rem;
+  font-variant-numeric: lining-nums;
+  cursor: var(--cue-cursor), auto;
+}
+
+a,
+button,
+summary,
+label,
+select,
+[role="button"] {
+  cursor: var(--cue-cursor), pointer;
+}
+
+button:disabled {
+  cursor: var(--cue-cursor), not-allowed;
+}
+
+input:not([type="checkbox"]):not([type="radio"]),
+textarea {
+  cursor: text;
+}
+
+h1,
+h2,
+.font-gothic {
+  font-family: var(--font-blackletter), serif;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  color: #e8c872;
+}
+
+h1 {
+  font-size: 2.25rem;
+  line-height: 1.1;
+}
+
+h2 {
+  font-size: 1.6rem;
+}
+
+/* Cards: a brass edge on the baize. */
+.rounded-xl.border {
+  border-color: #a8823f;
+  border-width: 2px;
 }

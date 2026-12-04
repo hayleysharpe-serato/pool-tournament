@@ -8,6 +8,20 @@
       "when": 1796336796604,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796343449546,
+      "tag": "0001_player_pins",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796344759437,
+      "tag": "0002_rules_and_name",
+      "breakpoints": true
     }
   ]
 }

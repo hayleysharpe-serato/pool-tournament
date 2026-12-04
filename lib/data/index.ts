@@ -24,7 +24,7 @@ type MatchRow = typeof matches.$inferSelect;
 type TournamentRow = typeof tournament.$inferSelect;
 
 function toPlayer(row: PlayerRow): Player {
-  return { id: row.id, name: row.name, pool: row.pool ?? null };
+  return { id: row.id, name: row.name, pool: row.pool ?? null, hasPin: row.pinHash !== null };
 }
 
 function toMatch(row: MatchRow): Match {
@@ -85,6 +85,7 @@ export async function getState(): Promise<TournamentState> {
       name: t.name,
       phase: t.phase,
       dates: { r1: t.r1Date, r2: t.r2Date, r3: t.r3Date, semis: t.semisDate, final: t.finalDate },
+      rules: t.rules,
     },
     players: playerRows.map(toPlayer),
     matches: matchRows.map(toMatch),
@@ -103,11 +104,16 @@ export async function removePlayer(id: string): Promise<void> {
   await db.delete(players).where(eq(players.id, id));
 }
 
-export async function updateSettings(patch: { name?: string; dates?: Partial<RoundDates> }): Promise<void> {
+export async function updateSettings(patch: {
+  name?: string;
+  dates?: Partial<RoundDates>;
+  rules?: string;
+}): Promise<void> {
   const db = await getDb();
   await ensureTournament(db);
   const set: Partial<typeof tournament.$inferInsert> = {};
   if (patch.name !== undefined) set.name = patch.name;
+  if (patch.rules !== undefined) set.rules = patch.rules;
   const d = patch.dates ?? {};
   if (d.r1 !== undefined) set.r1Date = d.r1;
   if (d.r2 !== undefined) set.r2Date = d.r2;
@@ -152,7 +158,12 @@ export async function insertMatches(fixtures: Fixture[]): Promise<Match[]> {
 }
 
 /** Set a result and append a result_log row with the before and after values, in one transaction. Sets playedAt when outcome is not null. */
-export async function setResult(matchId: string, result: ResultSnapshot, by: 'player' | 'admin'): Promise<void> {
+export async function setResult(
+  matchId: string,
+  result: ResultSnapshot,
+  by: 'player' | 'admin',
+  byPlayerId: string | null = null,
+): Promise<void> {
   const db = await getDb();
   await db.transaction(async (tx) => {
     const [current] = await tx.select().from(matches).where(eq(matches.id, matchId)).for('update');
@@ -174,7 +185,7 @@ export async function setResult(matchId: string, result: ResultSnapshot, by: 'pl
       .update(matches)
       .set({ ...after, playedAt: after.outcome === null ? null : now, updatedAt: now })
       .where(eq(matches.id, matchId));
-    await tx.insert(resultLog).values({ matchId, before, after, by, changedAt: now });
+    await tx.insert(resultLog).values({ matchId, before, after, by, byPlayerId, changedAt: now });
   });
 }
 
@@ -196,6 +207,7 @@ export async function getResultLog(): Promise<ResultLogEntry[]> {
     before: r.before,
     after: r.after,
     by: r.by,
+    byPlayerId: r.byPlayerId ?? null,
     changedAt: r.changedAt,
   }));
 }
@@ -211,4 +223,68 @@ export async function resetTournament(): Promise<void> {
     await tx.delete(players);
     await tx.update(tournament).set({ phase: 'setup' }).where(eq(tournament.id, TOURNAMENT_ID));
   });
+}
+
+// ---- Player sign-in ----
+
+export interface PlayerCredentials {
+  id: string;
+  name: string;
+  pinHash: string | null;
+  pinFailures: number;
+  pinLockedUntil: Date | null;
+  sessionVersion: number;
+}
+
+/** Finds a player by name, ignoring case and extra spaces. null when there is no such player. */
+export async function getPlayerCredentials(name: string): Promise<PlayerCredentials | null> {
+  const db = await getDb();
+  const clean = name.trim().replace(/\s+/g, ' ').toLowerCase();
+  const [row] = await db.select().from(players).where(sql`lower(${players.name}) = ${clean}`);
+  return row ? credentials(row) : null;
+}
+
+/** For checking a session cookie. null when the player no longer exists. */
+export async function getPlayerById(id: string): Promise<PlayerCredentials | null> {
+  const db = await getDb();
+  const [row] = await db.select().from(players).where(eq(players.id, id));
+  return row ? credentials(row) : null;
+}
+
+function credentials(row: PlayerRow): PlayerCredentials {
+  return {
+    id: row.id,
+    name: row.name,
+    pinHash: row.pinHash ?? null,
+    pinFailures: row.pinFailures,
+    pinLockedUntil: row.pinLockedUntil ?? null,
+    sessionVersion: row.sessionVersion,
+  };
+}
+
+/** Stores a new PIN hash, clears failures and the lock, and signs the player out on every device. */
+export async function setPlayerPin(id: string, pinHash: string): Promise<void> {
+  const db = await getDb();
+  await db
+    .update(players)
+    .set({ pinHash, pinFailures: 0, pinLockedUntil: null, sessionVersion: sql`${players.sessionVersion} + 1` })
+    .where(eq(players.id, id));
+}
+
+/** Counts a wrong PIN. lockUntil locks sign-in until that time and restarts the count. */
+export async function recordPinFailure(id: string, lockUntil: Date | null): Promise<void> {
+  const db = await getDb();
+  await db
+    .update(players)
+    .set(
+      lockUntil
+        ? { pinFailures: 0, pinLockedUntil: lockUntil }
+        : { pinFailures: sql`${players.pinFailures} + 1` },
+    )
+    .where(eq(players.id, id));
+}
+
+export async function recordPinSuccess(id: string): Promise<void> {
+  const db = await getDb();
+  await db.update(players).set({ pinFailures: 0, pinLockedUntil: null }).where(eq(players.id, id));
 }

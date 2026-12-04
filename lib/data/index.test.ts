@@ -60,9 +60,10 @@ describe('getState', () => {
   it('creates the tournament row with defaults on first call', async () => {
     const s = await getState();
     expect(s.settings).toEqual({
-      name: 'Pool Tournament',
+      name: 'Cue Point',
       phase: 'setup',
       dates: { r1: null, r2: null, r3: null, semis: null, final: null },
+      rules: '',
     });
     expect(s.players).toEqual([]);
     expect(s.matches).toEqual([]);
@@ -75,7 +76,7 @@ describe('players', () => {
   it('adds and removes players, in insert order', async () => {
     const a = await addPlayer('Alice');
     const b = await addPlayer('Bob');
-    expect(a).toEqual({ id: expect.any(String), name: 'Alice', pool: null });
+    expect(a).toEqual({ id: expect.any(String), name: 'Alice', pool: null, hasPin: false });
     expect((await getState()).players.map((p) => p.name)).toEqual(['Alice', 'Bob']);
     await removePlayer(a.id);
     expect((await getState()).players).toEqual([b]);
@@ -205,6 +206,7 @@ describe('setResult', () => {
         before: { gamesA: null, gamesB: null, winnerId: null, outcome: null },
         after: { gamesA: 1, gamesB: 0, winnerId: ids[0], outcome: 'played' },
         by: 'player',
+        byPlayerId: null,
         changedAt: expect.any(Date),
       },
     ]);

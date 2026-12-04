@@ -4,17 +4,26 @@ import { useState } from 'react';
 import { addPlayer } from '@/app/actions';
 import { buttonClass, inputClass } from '../ui';
 import { ErrorText, useAction } from '../use-action';
+import { PinNotice } from './pin-notice';
 
 export function AddPlayerForm() {
   const { run, pending, error } = useAction();
   const [name, setName] = useState('');
+  const [added, setAdded] = useState<{ name: string; pin: string } | null>(null);
   return (
     <form
       className="mt-3"
       onSubmit={(e) => {
         e.preventDefault();
         const trimmed = name.trim();
-        if (trimmed) run(() => addPlayer(trimmed), () => setName(''));
+        if (!trimmed) return;
+        run(
+          () => addPlayer(trimmed),
+          (r) => {
+            if (r.ok) setAdded({ name: trimmed, pin: r.pin });
+            setName('');
+          },
+        );
       }}
     >
       <label htmlFor="new-player" className="mb-1 block text-sm font-medium">
@@ -35,6 +44,7 @@ export function AddPlayerForm() {
         </button>
       </div>
       <ErrorText error={error} />
+      {added ? <PinNotice name={added.name} pin={added.pin} onDone={() => setAdded(null)} /> : null}
     </form>
   );
 }
